@@ -1,0 +1,6 @@
+{
+  "name": "SaveWise",
+  "description": "Personal finance, expense tracker, savings goals, udhar manager, and smart AI savings coach for Pakistan (PKR).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

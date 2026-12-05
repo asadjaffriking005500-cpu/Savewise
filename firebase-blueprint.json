@@ -1,0 +1,197 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "SaveWise user preferences, salary setup, and profile metadata",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "fullName": { "type": "string", "description": "User full name" },
+        "email": { "type": "string", "description": "Optional Google email" },
+        "currency": { "type": "string", "description": "Currency code (PKR)" },
+        "language": { "type": "string", "enum": ["EN", "UR_ROMAN"] },
+        "salaryDay": { "type": "integer", "description": "Day of month salary is paid (1-31)" },
+        "monthlySalaryPaisa": { "type": "integer", "description": "Default monthly salary in paisa" },
+        "monthlySavingsTargetPaisa": { "type": "integer", "description": "Monthly savings target in paisa" },
+        "openingBalancePaisa": { "type": "integer", "description": "Initial opening cash balance in paisa" },
+        "onboardingCompleted": { "type": "boolean" },
+        "budgetAlertsEnabled": { "type": "boolean" },
+        "dueRemindersEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "fullName", "currency", "language", "salaryDay", "monthlySalaryPaisa", "monthlySavingsTargetPaisa", "openingBalancePaisa", "onboardingCompleted", "createdAt", "updatedAt"]
+    },
+    "FinanceTransaction": {
+      "title": "FinanceTransaction",
+      "description": "Financial ledger record (expense, income, salary, refund, savings transfer, debt cashflow)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "type": { "type": "string", "enum": ["EXPENSE", "INCOME", "SALARY", "SAVINGS_ALLOCATION", "SAVINGS_WITHDRAWAL", "REFUND", "DEBT_BORROWED_IN", "DEBT_LENT_OUT", "DEBT_REPAYMENT_OUT", "DEBT_REPAYMENT_IN"] },
+        "amountPaisa": { "type": "integer" },
+        "category": { "type": "string" },
+        "description": { "type": "string" },
+        "paymentMethod": { "type": "string" },
+        "monthKey": { "type": "string" },
+        "notes": { "type": "string" },
+        "linkedGoalId": { "type": "string" },
+        "linkedChallengeId": { "type": "string" },
+        "linkedDebtId": { "type": "string" },
+        "occurredAtMillis": { "type": "integer" },
+        "localUpdatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "amountPaisa", "category", "description", "paymentMethod", "monthKey", "occurredAtMillis", "localUpdatedAtMillis", "createdAt", "updatedAt"]
+    },
+    "SalaryRecord": {
+      "title": "SalaryRecord",
+      "description": "Per-month salary configuration and payment confirmation",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "monthKey": { "type": "string" },
+        "baseSalaryPaisa": { "type": "integer" },
+        "receivedPaisa": { "type": "integer" },
+        "salaryReceived": { "type": "boolean" },
+        "paymentDay": { "type": "integer" },
+        "receivedAtMillis": { "type": "integer" },
+        "notes": { "type": "string" },
+        "localUpdatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "monthKey", "baseSalaryPaisa", "receivedPaisa", "salaryReceived", "paymentDay", "localUpdatedAtMillis", "createdAt", "updatedAt"]
+    },
+    "CustomCategory": {
+      "title": "CustomCategory",
+      "description": "User-defined expense or income category",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "type": { "type": "string", "enum": ["EXPENSE", "INCOME"] },
+        "iconKey": { "type": "string" },
+        "colorHex": { "type": "integer" },
+        "localUpdatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "type", "iconKey", "colorHex", "localUpdatedAtMillis", "createdAt", "updatedAt"]
+    },
+    "SavingsGoal": {
+      "title": "SavingsGoal",
+      "description": "User financial savings goal",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "targetAmountPaisa": { "type": "integer" },
+        "savedAmountPaisa": { "type": "integer" },
+        "plannedMonthlyPaisa": { "type": "integer" },
+        "targetDateMillis": { "type": "integer" },
+        "status": { "type": "string", "enum": ["ACTIVE", "COMPLETED"] },
+        "localUpdatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "category", "targetAmountPaisa", "savedAmountPaisa", "plannedMonthlyPaisa", "targetDateMillis", "status", "localUpdatedAtMillis", "createdAt", "updatedAt"]
+    },
+    "SavingsChallenge": {
+      "title": "SavingsChallenge",
+      "description": "Daily or weekly user-confirmed savings challenge",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "cadence": { "type": "string", "enum": ["DAILY", "WEEKLY"] },
+        "stepAmountPaisa": { "type": "integer" },
+        "targetCount": { "type": "integer" },
+        "completedCount": { "type": "integer" },
+        "totalSavedPaisa": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "lastConfirmedDate": { "type": "string" },
+        "completionDatesCsv": { "type": "string" },
+        "localUpdatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "cadence", "stepAmountPaisa", "targetCount", "completedCount", "totalSavedPaisa", "active", "localUpdatedAtMillis", "createdAt", "updatedAt"]
+    },
+    "CategoryBudget": {
+      "title": "CategoryBudget",
+      "description": "Monthly category budget and alert thresholds",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "monthKey": { "type": "string" },
+        "category": { "type": "string" },
+        "limitPaisa": { "type": "integer" },
+        "alertAt50": { "type": "boolean" },
+        "alertAt75": { "type": "boolean" },
+        "alertAt90": { "type": "boolean" },
+        "alertAt100": { "type": "boolean" },
+        "localUpdatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "monthKey", "category", "limitPaisa", "alertAt50", "alertAt75", "alertAt90", "alertAt100", "localUpdatedAtMillis", "createdAt", "updatedAt"]
+    },
+    "DebtRecord": {
+      "title": "DebtRecord",
+      "description": "Borrowed or lent udhar tracking record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "direction": { "type": "string", "enum": ["BORROWED", "LENT"] },
+        "personName": { "type": "string" },
+        "totalAmountPaisa": { "type": "integer" },
+        "paidAmountPaisa": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PENDING", "PARTIAL", "SETTLED"] },
+        "description": { "type": "string" },
+        "createdDateMillis": { "type": "integer" },
+        "dueDateMillis": { "type": "integer" },
+        "localUpdatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "direction", "personName", "totalAmountPaisa", "paidAmountPaisa", "status", "createdDateMillis", "dueDateMillis", "localUpdatedAtMillis", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile and financial preferences"
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/FinanceTransaction" },
+      "description": "Owner-only synced ledger transactions"
+    },
+    "/users/{userId}/salary_records/{monthKey}": {
+      "schema": { "$ref": "#/entities/SalaryRecord" },
+      "description": "Owner-only monthly salary records"
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/CustomCategory" },
+      "description": "Owner-only custom categories"
+    },
+    "/users/{userId}/savings_goals/{goalId}": {
+      "schema": { "$ref": "#/entities/SavingsGoal" },
+      "description": "Owner-only savings goals"
+    },
+    "/users/{userId}/challenges/{challengeId}": {
+      "schema": { "$ref": "#/entities/SavingsChallenge" },
+      "description": "Owner-only savings challenges"
+    },
+    "/users/{userId}/budgets/{budgetId}": {
+      "schema": { "$ref": "#/entities/CategoryBudget" },
+      "description": "Owner-only category budgets"
+    },
+    "/users/{userId}/debts/{debtId}": {
+      "schema": { "$ref": "#/entities/DebtRecord" },
+      "description": "Owner-only udhar / debt records"
+    }
+  }
+}

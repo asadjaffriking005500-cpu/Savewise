@@ -1,0 +1,277 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function hasValidTimestampsOnCreate(data) {
+      return data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function hasValidTimestampsOnUpdate(data) {
+      return data.createdAt == existing().createdAt &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 80 &&
+             data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 10 &&
+             data.language in ['EN', 'UR_ROMAN'] &&
+             data.salaryDay is int && data.salaryDay >= 1 && data.salaryDay <= 31 &&
+             data.monthlySalaryPaisa is int && data.monthlySalaryPaisa >= 0 &&
+             data.monthlySavingsTargetPaisa is int && data.monthlySavingsTargetPaisa >= 0 &&
+             data.openingBalancePaisa is int &&
+             data.onboardingCompleted is bool &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+             (!('budgetAlertsEnabled' in data) || data.budgetAlertsEnabled is bool) &&
+             (!('dueRemindersEnabled' in data) || data.dueRemindersEnabled is bool);
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.type in ['EXPENSE', 'INCOME', 'SALARY', 'SAVINGS_ALLOCATION', 'SAVINGS_WITHDRAWAL', 'REFUND', 'DEBT_BORROWED_IN', 'DEBT_LENT_OUT', 'DEBT_REPAYMENT_OUT', 'DEBT_REPAYMENT_IN'] &&
+             data.amountPaisa is int && data.amountPaisa > 0 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.description is string && data.description.size() <= 200 &&
+             data.paymentMethod is string && data.paymentMethod.size() >= 1 && data.paymentMethod.size() <= 40 &&
+             data.monthKey is string && data.monthKey.size() == 7 &&
+             data.occurredAtMillis is int && data.occurredAtMillis > 0 &&
+             data.localUpdatedAtMillis is int && data.localUpdatedAtMillis > 0 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 400)) &&
+             (!('linkedGoalId' in data) || (data.linkedGoalId is string && data.linkedGoalId.size() <= 128)) &&
+             (!('linkedChallengeId' in data) || (data.linkedChallengeId is string && data.linkedChallengeId.size() <= 128)) &&
+             (!('linkedDebtId' in data) || (data.linkedDebtId is string && data.linkedDebtId.size() <= 128));
+    }
+
+    function isValidSalaryRecord(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.monthKey is string && data.monthKey.size() == 7 &&
+             data.baseSalaryPaisa is int && data.baseSalaryPaisa >= 0 &&
+             data.receivedPaisa is int && data.receivedPaisa >= 0 &&
+             data.salaryReceived is bool &&
+             data.paymentDay is int && data.paymentDay >= 1 && data.paymentDay <= 31 &&
+             data.localUpdatedAtMillis is int && data.localUpdatedAtMillis > 0 &&
+             (!('receivedAtMillis' in data) || (data.receivedAtMillis is int && data.receivedAtMillis >= 0)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 300));
+    }
+
+    function isValidCustomCategory(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 50 &&
+             data.type in ['EXPENSE', 'INCOME'] &&
+             data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 40 &&
+             data.colorHex is int &&
+             data.localUpdatedAtMillis is int && data.localUpdatedAtMillis > 0;
+    }
+
+    function isValidSavingsGoal(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             data.targetAmountPaisa is int && data.targetAmountPaisa > 0 &&
+             data.savedAmountPaisa is int && data.savedAmountPaisa >= 0 &&
+             data.plannedMonthlyPaisa is int && data.plannedMonthlyPaisa >= 0 &&
+             data.targetDateMillis is int && data.targetDateMillis > 0 &&
+             data.status in ['ACTIVE', 'COMPLETED'] &&
+             data.localUpdatedAtMillis is int && data.localUpdatedAtMillis > 0;
+    }
+
+    function isValidChallenge(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.cadence in ['DAILY', 'WEEKLY'] &&
+             data.stepAmountPaisa is int && data.stepAmountPaisa > 0 &&
+             data.targetCount is int && data.targetCount > 0 &&
+             data.completedCount is int && data.completedCount >= 0 &&
+             data.totalSavedPaisa is int && data.totalSavedPaisa >= 0 &&
+             data.active is bool &&
+             data.localUpdatedAtMillis is int && data.localUpdatedAtMillis > 0 &&
+             (!('lastConfirmedDate' in data) || (data.lastConfirmedDate is string && data.lastConfirmedDate.size() <= 20)) &&
+             (!('completionDatesCsv' in data) || (data.completionDatesCsv is string && data.completionDatesCsv.size() <= 2000));
+    }
+
+    function isValidBudget(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.monthKey is string && data.monthKey.size() == 7 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.limitPaisa is int && data.limitPaisa > 0 &&
+             data.alertAt50 is bool &&
+             data.alertAt75 is bool &&
+             data.alertAt90 is bool &&
+             data.alertAt100 is bool &&
+             data.localUpdatedAtMillis is int && data.localUpdatedAtMillis > 0;
+    }
+
+    function isValidDebt(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.direction in ['BORROWED', 'LENT'] &&
+             data.personName is string && data.personName.size() >= 1 && data.personName.size() <= 80 &&
+             data.totalAmountPaisa is int && data.totalAmountPaisa > 0 &&
+             data.paidAmountPaisa is int && data.paidAmountPaisa >= 0 && data.paidAmountPaisa <= data.totalAmountPaisa &&
+             data.status in ['PENDING', 'PARTIAL', 'SETTLED'] &&
+             data.createdDateMillis is int && data.createdDateMillis > 0 &&
+             data.dueDateMillis is int && data.dueDateMillis > 0 &&
+             data.localUpdatedAtMillis is int && data.localUpdatedAtMillis > 0 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 300));
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'fullName', 'currency', 'language', 'salaryDay', 'monthlySalaryPaisa', 'monthlySavingsTargetPaisa', 'openingBalancePaisa', 'onboardingCompleted', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'fullName', 'email', 'currency', 'language', 'salaryDay', 'monthlySalaryPaisa', 'monthlySavingsTargetPaisa', 'openingBalancePaisa', 'onboardingCompleted', 'budgetAlertsEnabled', 'dueRemindersEnabled', 'createdAt', 'updatedAt']) &&
+                       hasValidTimestampsOnCreate(incoming()) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       hasValidTimestampsOnUpdate(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'email', 'currency', 'language', 'salaryDay', 'monthlySalaryPaisa', 'monthlySavingsTargetPaisa', 'openingBalancePaisa', 'onboardingCompleted', 'budgetAlertsEnabled', 'dueRemindersEnabled', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /transactions/{txId} {
+        allow get: if isOwner(userId) && isValidId(txId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(txId) &&
+                         incoming().keys().hasAll(['userId', 'type', 'amountPaisa', 'category', 'description', 'paymentMethod', 'monthKey', 'occurredAtMillis', 'localUpdatedAtMillis', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'type', 'amountPaisa', 'category', 'description', 'paymentMethod', 'monthKey', 'notes', 'linkedGoalId', 'linkedChallengeId', 'linkedDebtId', 'occurredAtMillis', 'localUpdatedAtMillis', 'createdAt', 'updatedAt']) &&
+                         hasValidTimestampsOnCreate(incoming()) &&
+                         isValidTransaction(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(txId) &&
+                         isValidTransaction(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         hasValidTimestampsOnUpdate(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['type', 'amountPaisa', 'category', 'description', 'paymentMethod', 'monthKey', 'notes', 'linkedGoalId', 'linkedChallengeId', 'linkedDebtId', 'occurredAtMillis', 'localUpdatedAtMillis', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(txId);
+      }
+
+      match /salary_records/{monthKey} {
+        allow get: if isOwner(userId) && isValidId(monthKey);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(monthKey) &&
+                         incoming().keys().hasAll(['userId', 'monthKey', 'baseSalaryPaisa', 'receivedPaisa', 'salaryReceived', 'paymentDay', 'localUpdatedAtMillis', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'monthKey', 'baseSalaryPaisa', 'receivedPaisa', 'salaryReceived', 'paymentDay', 'receivedAtMillis', 'notes', 'localUpdatedAtMillis', 'createdAt', 'updatedAt']) &&
+                         hasValidTimestampsOnCreate(incoming()) &&
+                         isValidSalaryRecord(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(monthKey) &&
+                         isValidSalaryRecord(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         hasValidTimestampsOnUpdate(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['baseSalaryPaisa', 'receivedPaisa', 'salaryReceived', 'paymentDay', 'receivedAtMillis', 'notes', 'localUpdatedAtMillis', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(monthKey);
+      }
+
+      match /categories/{categoryId} {
+        allow get: if isOwner(userId) && isValidId(categoryId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(categoryId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'type', 'iconKey', 'colorHex', 'localUpdatedAtMillis', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'type', 'iconKey', 'colorHex', 'localUpdatedAtMillis', 'createdAt', 'updatedAt']) &&
+                         hasValidTimestampsOnCreate(incoming()) &&
+                         isValidCustomCategory(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(categoryId) &&
+                         isValidCustomCategory(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         hasValidTimestampsOnUpdate(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'type', 'iconKey', 'colorHex', 'localUpdatedAtMillis', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(categoryId);
+      }
+
+      match /savings_goals/{goalId} {
+        allow get: if isOwner(userId) && isValidId(goalId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(goalId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'category', 'targetAmountPaisa', 'savedAmountPaisa', 'plannedMonthlyPaisa', 'targetDateMillis', 'status', 'localUpdatedAtMillis', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'category', 'targetAmountPaisa', 'savedAmountPaisa', 'plannedMonthlyPaisa', 'targetDateMillis', 'status', 'localUpdatedAtMillis', 'createdAt', 'updatedAt']) &&
+                         hasValidTimestampsOnCreate(incoming()) &&
+                         isValidSavingsGoal(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(goalId) &&
+                         isValidSavingsGoal(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         hasValidTimestampsOnUpdate(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'targetAmountPaisa', 'savedAmountPaisa', 'plannedMonthlyPaisa', 'targetDateMillis', 'status', 'localUpdatedAtMillis', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(goalId);
+      }
+
+      match /challenges/{challengeId} {
+        allow get: if isOwner(userId) && isValidId(challengeId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(challengeId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'cadence', 'stepAmountPaisa', 'targetCount', 'completedCount', 'totalSavedPaisa', 'active', 'localUpdatedAtMillis', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'cadence', 'stepAmountPaisa', 'targetCount', 'completedCount', 'totalSavedPaisa', 'active', 'lastConfirmedDate', 'completionDatesCsv', 'localUpdatedAtMillis', 'createdAt', 'updatedAt']) &&
+                         hasValidTimestampsOnCreate(incoming()) &&
+                         isValidChallenge(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(challengeId) &&
+                         isValidChallenge(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         hasValidTimestampsOnUpdate(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'cadence', 'stepAmountPaisa', 'targetCount', 'completedCount', 'totalSavedPaisa', 'active', 'lastConfirmedDate', 'completionDatesCsv', 'localUpdatedAtMillis', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(challengeId);
+      }
+
+      match /budgets/{budgetId} {
+        allow get: if isOwner(userId) && isValidId(budgetId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(budgetId) &&
+                         incoming().keys().hasAll(['userId', 'monthKey', 'category', 'limitPaisa', 'alertAt50', 'alertAt75', 'alertAt90', 'alertAt100', 'localUpdatedAtMillis', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'monthKey', 'category', 'limitPaisa', 'alertAt50', 'alertAt75', 'alertAt90', 'alertAt100', 'localUpdatedAtMillis', 'createdAt', 'updatedAt']) &&
+                         hasValidTimestampsOnCreate(incoming()) &&
+                         isValidBudget(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(budgetId) &&
+                         isValidBudget(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         hasValidTimestampsOnUpdate(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['monthKey', 'category', 'limitPaisa', 'alertAt50', 'alertAt75', 'alertAt90', 'alertAt100', 'localUpdatedAtMillis', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(budgetId);
+      }
+
+      match /debts/{debtId} {
+        allow get: if isOwner(userId) && isValidId(debtId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(debtId) &&
+                         incoming().keys().hasAll(['userId', 'direction', 'personName', 'totalAmountPaisa', 'paidAmountPaisa', 'status', 'createdDateMillis', 'dueDateMillis', 'localUpdatedAtMillis', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'direction', 'personName', 'totalAmountPaisa', 'paidAmountPaisa', 'status', 'description', 'createdDateMillis', 'dueDateMillis', 'localUpdatedAtMillis', 'createdAt', 'updatedAt']) &&
+                         hasValidTimestampsOnCreate(incoming()) &&
+                         isValidDebt(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(debtId) &&
+                         existing().status != 'SETTLED' &&
+                         isValidDebt(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         hasValidTimestampsOnUpdate(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['direction', 'personName', 'totalAmountPaisa', 'paidAmountPaisa', 'status', 'description', 'dueDateMillis', 'localUpdatedAtMillis', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(debtId);
+      }
+    }
+  }
+}
